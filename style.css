@@ -63,6 +63,7 @@ svg.ch .m{fill:var(--mut);font-weight:500}
 .tp h3{font-size:22px}
 .tp p{font-size:16px;color:var(--mut);line-height:1.65}
 .tp .go{margin-top:auto}
+.tp a:first-child:nth-last-child(3n+1){grid-column:1/-1}
 
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 48px}
 .vs{border-top:3px solid var(--ink)}

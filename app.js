@@ -1,8 +1,8 @@
 {
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
-const E=window.EPS,A=$('#au'),PLAY='<path d="M7 4v16l13-8z"/>',PAUSE='<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
+const E=window.EPS,K=window.WK,A=$('#au'),PLAY='<path d="M7 4v16l13-8z"/>',PAUSE='<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
 const mm=s=>{s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
-const store={get(k,d){try{return JSON.parse(localStorage.getItem('wk1219_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('wk1219_'+k,JSON.stringify(v))}catch{}}};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(K.id+'_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem(K.id+'_'+k,JSON.stringify(v))}catch{}}};
 
 /* ---------- 分頁（hash 路由，播放不中斷） ---------- */
 const home=$('#home'),arts=$$('.art-p'),base=document.title;let backY=0,first=true;
@@ -25,7 +25,7 @@ const chIdx=(e,t)=>{let i=0;e.chapters.forEach((c,k)=>{if(t>=c.t-.2)i=k});return
 function load(n,t){
   cur=n;store.set('ep',n);A.src=E[n].src;A.playbackRate=A.defaultPlaybackRate=rate;want=t??pos[n]??0;if(want>E[n].dur-8)want=0;
   sheet();paint(want);
-  if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:E[n].title,artist:'一週消化筆記',album:'2026.12.13–12.19',artwork:[{src:'og.png',sizes:'1200x630',type:'image/png'}]});
+  if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:E[n].title,artist:'一週消化筆記',album:K.range,artwork:[{src:'og.png',sizes:'1200x630',type:'image/png'}]});
 }
 A.addEventListener('loadedmetadata',()=>{if(want!=null){if(want>0)A.currentTime=want;want=null}});
 function play(n,t){
@@ -74,31 +74,35 @@ want=pos[cur]??0;sheet();paint(want);
 /* ---------- 圖：一週走勢、法人買賣超 ---------- */
 const N='http://www.w3.org/2000/svg';
 const el=(p,t,a,x)=>{const n=document.createElementNS(N,t);for(const k in a)n.setAttribute(k,a[k]);if(x!=null)n.textContent=x;p.append(n);return n};
-const W=[['12/11 五',36743.82,37758.85,36814.39,null],['12/14 一',36908.37,37811.58,37028.17,213.78],['12/15 二',35980.87,36694.53,36102.06,-926.11],['12/16 三',34847.88,36947.41,36866.52,764.46],['12/17 四',37487.85,38411.45,38267.23,1400.71],['12/18 五',38131.29,39409.04,38437.38,170.15]];
+const W=K.week||[],F=K.flow||[];
 const f0=n=>Math.round(n).toLocaleString('en-US'),sg=n=>(n>0?'+':'−')+f0(Math.abs(n));
+/* W：[日期 星期, 最低, 最高, 收盤, 漲跌]，第一列是上週最後交易日 */
 function week(s){
-  const w=s.clientWidth;if(!w)return;const small=w<480,h=small?330:Math.min(430,Math.max(330,innerHeight-400)),L=small?8:46,R=8,T=34,B=44,lo=34300,hi=39800;
+  const w=s.clientWidth;if(!w||!W.length)return;const small=w<480,h=small?330:Math.min(430,Math.max(330,innerHeight-400)),L=small?8:46,R=8,T=34,B=44,n=W.length,z=n-1;
+  const mi=W.reduce((m,d,i)=>d[1]<W[m][1]?i:m,0),mx=W.reduce((m,d,i)=>d[2]>W[m][2]?i:m,0),sp=W[mx][2]-W[mi][1],lo=W[mi][1]-sp*.12,hi=W[mx][2]+sp*.08,st=sp>3000?1000:sp>1200?500:200;
   s.setAttribute('viewBox',`0 0 ${w} ${h}`);s.style.height=h+'px';s.replaceChildren();
-  const X=i=>L+(w-L-R)*(i+.5)/W.length,Y=v=>T+(h-T-B)*(hi-v)/(hi-lo);
-  for(const v of[35000,36000,37000,38000,39000]){el(s,'line',{x1:L,x2:w-R,y1:Y(v),y2:Y(v),stroke:'var(--line)'});if(!small)el(s,'text',{x:L-8,y:Y(v)+4,'text-anchor':'end',class:'m'},f0(v))}
-  W.forEach((d,i)=>{const bw=small?14:20;el(s,'rect',{x:X(i)-bw/2,y:Y(d[2]),width:bw,height:Y(d[1])-Y(d[2]),rx:4,fill:'var(--rng)'});
+  s.setAttribute('aria-label','加權指數：'+W.map(d=>`${d[0]} 收 ${f0(d[3])}，高 ${f0(d[2])}，低 ${f0(d[1])}`).join('；'));
+  const X=i=>L+(w-L-R)*(i+.5)/n,Y=v=>T+(h-T-B)*(hi-v)/(hi-lo),nm=i=>'週'+W[i][0].split(' ')[1];
+  for(let v=Math.ceil(lo/st)*st;v<hi;v+=st){el(s,'line',{x1:L,x2:w-R,y1:Y(v),y2:Y(v),stroke:'var(--line)'});if(!small)el(s,'text',{x:L-8,y:Y(v)+4,'text-anchor':'end',class:'m'},f0(v))}
+  W.forEach((d,i)=>{const bw=small?14:20;el(s,'rect',{x:X(i)-bw/2,y:Y(d[2]),width:bw,height:Math.max(3,Y(d[1])-Y(d[2])),rx:4,fill:'var(--rng)'});
     const[a,b]=d[0].split(' ');el(s,'text',{x:X(i),y:h-22,'text-anchor':'middle'},a);el(s,'text',{x:X(i),y:h-5,'text-anchor':'middle',class:'m'},b)});
   el(s,'polyline',{points:W.map((d,i)=>X(i)+','+Y(d[3])).join(' '),fill:'none',stroke:'var(--red)','stroke-width':2.5,'stroke-linejoin':'round'});
   W.forEach((d,i)=>el(s,'circle',{cx:X(i),cy:Y(d[3]),r:5.5,fill:'var(--red)',stroke:'var(--bg)','stroke-width':2}));
-  el(s,'text',{x:X(3),y:Y(34847.88)+18,'text-anchor':'middle'},small?'34,848':'週三最低 34,848');
-  el(s,'text',{x:X(5)+(small?14:10),y:Y(39409)-9,'text-anchor':'end'},small?'39,409':'週五最高 39,409');
-  el(s,'text',{x:X(0),y:Y(36743.82)+19,'text-anchor':'middle'},small?'36,814':'上週收 36,814');
-  el(s,'text',{x:X(5)+(small?22:30),y:Y(38131.29)+19,'text-anchor':'end'},'收 38,437');
-  W.forEach((d,i)=>{const r=el(s,'rect',{x:X(i)-(w-L-R)/12,y:T-20,width:(w-L-R)/6,height:h-T,fill:'transparent'});el(r,'title',{},`${d[0]}　收 ${f0(d[3])}${d[4]!=null?'（'+sg(d[4])+'）':''}　高 ${f0(d[2])}　低 ${f0(d[1])}`)});
+  const tx=(i,y,c)=>el(s,'text',{x:i===z?X(i)+(small?22:30):X(i),y,'text-anchor':i===z?'end':'middle'},c);
+  tx(mx,Y(W[mx][2])-9,(small?'':nm(mx)+'最高 ')+f0(W[mx][2]));
+  tx(mi,Y(W[mi][1])+18,(small?'':nm(mi)+'最低 ')+f0(W[mi][1]));
+  if(mi!==0)tx(0,Y(W[0][1])+19,(small?'':'上週收 ')+f0(W[0][3]));
+  tx(z,Y(W[z][1])+(mi===z?35:19),'收 '+f0(W[z][3]));
+  W.forEach((d,i)=>{const r=el(s,'rect',{x:X(i)-(w-L-R)/(2*n),y:T-20,width:(w-L-R)/n,height:h-T,fill:'transparent'});el(r,'title',{},`${d[0]}　收 ${f0(d[3])}${d[4]!=null?'（'+sg(d[4])+'）':''}　高 ${f0(d[2])}　低 ${f0(d[1])}`)});
 }
-const F=[['週一',249.07,-20.83],['週二',-89.77,-198.7],['週三',.56,11.82],['週四',-96.22,195.12],['週五',207.71,-10.82]];
+/* F：[週幾, 外資, 投信]（億元） */
 function flow(s){
-  const w=s.clientWidth;if(!w)return;const h=300,T=24,B=34,m=270,Y=v=>T+(h-T-B)*(m-v)/(2*m);
-  s.setAttribute('viewBox',`0 0 ${w} ${h}`);s.style.height=h+'px';s.replaceChildren();
+  const w=s.clientWidth;if(!w||!F.length)return;const h=300,T=24,B=34,m=Math.max(...F.flatMap(d=>[Math.abs(d[1]),Math.abs(d[2])]),1)*1.1,Y=v=>T+(h-T-B)*(m-v)/(2*m);
+  s.setAttribute('viewBox',`0 0 ${w} ${h}`);s.style.height=h+'px';s.replaceChildren();s.setAttribute('aria-label',F.map(d=>`${d[0]} 外資 ${d[1]}、投信 ${d[2]} 億元`).join('；'));
   el(s,'line',{x1:0,x2:w,y1:Y(0),y2:Y(0),stroke:'var(--mut)'});
-  F.forEach((d,i)=>{const c=w*(i+.5)/5,bw=Math.min(22,w/16);
-    [[1,'var(--bar)',-bw-1,'外資'],[2,'var(--red)',1,'投信']].forEach(([k,col,dx,nm])=>{const v=d[k],y=Math.min(Y(v),Y(0));const r=el(s,'rect',{x:c+dx,y,width:bw,height:Math.max(2,Math.abs(Y(v)-Y(0))),rx:3,fill:col});el(r,'title',{},`${d[0]} ${nm} ${v} 億元`);
-      if(Math.abs(v)>80)el(s,'text',{x:c+dx+bw/2,y:v>0?y-6:Y(v)+16,'text-anchor':'middle'},(v>0?'+':'−')+Math.round(Math.abs(v)))});
+  F.forEach((d,i)=>{const c=w*(i+.5)/F.length,bw=Math.min(22,w/16);
+    [[1,'var(--bar)',-bw-1,'外資'],[2,'var(--red)',1,'投信']].forEach(([k,col,dx,nm])=>{const v=d[k],y=Math.min(Y(v),Y(0)),r=el(s,'rect',{x:c+dx,y,width:bw,height:Math.max(2,Math.abs(Y(v)-Y(0))),rx:3,fill:col});el(r,'title',{},`${d[0]} ${nm} ${v} 億元`);
+      if(Math.abs(v)>m*.28)el(s,'text',{x:c+dx+bw/2,y:v>0?y-6:Y(v)+16,'text-anchor':'middle'},(v>0?'+':'−')+Math.round(Math.abs(v)))});
     el(s,'text',{x:c,y:h-6,'text-anchor':'middle',class:'m'},d[0])});
 }
 function draw(){const a=$('#wk'),b=$('#fl');if(a)week(a);if(b)flow(b)}
